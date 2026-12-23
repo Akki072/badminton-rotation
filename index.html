@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Badminton Rotation</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:16px;background:#f2f7f2;color:#222}
+h1{font-size:1.4em;color:#1b6e2e}
+label{display:block;margin-top:12px;font-weight:600}
+input,select,textarea{width:100%;padding:10px;font-size:1em;border:1px solid #bbb;border-radius:8px;box-sizing:border-box}
+button{margin-top:16px;width:100%;padding:14px;font-size:1.1em;background:#1b6e2e;color:#fff;border:none;border-radius:8px}
+.game{background:#fff;border-radius:10px;padding:12px;margin-top:10px;box-shadow:0 1px 3px #0002}
+.t{color:#1b6e2e;font-weight:700}
+.rest{color:#888;font-size:.9em}
+</style>
+</head>
+<body>
+<h1>🏸 Badminton Rotation</h1>
+<label>Players (one per line)</label>
+<textarea id="names" rows="5">Aakash
+Player 2
+Player 3
+Player 4</textarea>
+<label>Court time (minutes)</label>
+<input id="total" type="number" value="90">
+<label>Minutes per game</label>
+<input id="per" type="number" value="15">
+<label>Format</label>
+<select id="fmt"><option value="d">Doubles (2 vs 2)</option><option value="s">Singles (1 vs 1)</option></select>
+<button onclick="go()">Make Schedule</button>
+<div id="out"></div>
+<script>
+function combos(a,k){if(k===0)return[[]];let r=[];a.forEach((x,i)=>combos(a.slice(i+1),k-1).forEach(c=>r.push([x,...c])));return r;}
+function allMatches(p,dbl){
+ if(!dbl)return combos(p,2).map(c=>[[c[0]],[c[1]]]);
+ let r=[];combos(p,4).forEach(q=>{let[a,b,c,d]=q;r.push([[a,b],[c,d]],[[a,c],[b,d]],[[a,d],[b,c]]);});return r;}
+function key(x){return x.slice().sort().join('|');}
+function go(){
+ let p=document.getElementById('names').value.split('\n').map(s=>s.trim()).filter(s=>s);
+ let dbl=document.getElementById('fmt').value==='d';
+ let need=dbl?4:2;
+ let out=document.getElementById('out');
+ if(p.length<need){out.innerHTML='<p>Need at least '+need+' players.</p>';return;}
+ let total=+document.getElementById('total').value,per=+document.getElementById('per').value;
+ let n=Math.floor(total/per);
+ let ms=allMatches(p,dbl),played={},part={},opp={},used={},lastRest=new Set();
+ p.forEach(x=>played[x]=0);
+ let html='<p><b>'+n+' games</b> of '+per+' min.</p>';
+ for(let g=0;g<n;g++){
+  let best=null,bs=1e9;
+  ms.forEach(m=>{
+   let all=[...m[0],...m[1]],s=0;
+   all.forEach(x=>s+=played[x]*100);
+   all.forEach(x=>{if(!lastRest.has(x)&&p.length>need)s+=0;});
+   p.filter(x=>!all.includes(x)).forEach(x=>{if(lastRest.has(x))s+=500;});
+   m.forEach(t=>{if(t.length==2)s+=(part[key(t)]||0)*30;});
+   m[0].forEach(a=>m[1].forEach(b=>s+=(opp[key([a,b])]||0)*10));
+   s+=(used[key(m.map(key))]||0)*50;
+   if(s<bs){bs=s;best=m;}
+  });
+  let all=[...best[0],...best[1]];
+  all.forEach(x=>played[x]++);
+  best.forEach(t=>{if(t.length==2){let k=key(t);part[k]=(part[k]||0)+1;}});
+  best[0].forEach(a=>best[1].forEach(b=>{let k=key([a,b]);opp[k]=(opp[k]||0)+1;}));
+  let mk=key(best.map(key));used[mk]=(used[mk]||0)+1;
+  let rest=p.filter(x=>!all.includes(x));lastRest=new Set(rest);
+  let st=g*per;
+  html+='<div class="game"><div>Game '+(g+1)+' · '+st+'–'+(st+per)+' min</div><div class="t">'+best[0].join(' & ')+'  vs  '+best[1].join(' & ')+'</div>'+(rest.length?'<div class="rest">Resting: '+rest.join(', ')+'</div>':'')+'</div>';
+ }
+ html+='<div class="game"><b>Games played:</b><br>'+p.map(x=>x+': '+played[x]).join('<br>')+'</div>';
+ out.innerHTML=html;
+}
+</script>
+</body>
+</html>
